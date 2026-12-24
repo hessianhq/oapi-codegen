@@ -296,3 +296,46 @@ paths:
 
 //go:embed test_spec.yaml
 var testOpenAPIDefinition string
+
+func TestStrictEventStreamFlushing(t *testing.T) {
+	for _, tc := range []struct {
+		contentType string
+		flush       bool
+	}{
+		{"text/event-stream", true},
+		{"text/event-stream; charset=utf-8", true},
+		{"Text/Event-Stream", true},
+		{"text/event-stream-extra", false},
+		{"application/octet-stream", false},
+	} {
+		t.Run(tc.contentType, func(t *testing.T) {
+			spec := `openapi: 3.0.3
+info: {title: Events, version: "1"}
+paths:
+  /events:
+    get:
+      operationId: stream
+      responses:
+        "200":
+          description: Stream
+          content:
+            "` + tc.contentType + `":
+              schema: {type: string, format: binary}
+`
+			swagger, err := openapi3.NewLoader().LoadFromData([]byte(spec))
+			require.NoError(t, err)
+			code, err := Generate(swagger, Configuration{
+				PackageName: "events",
+				Generate:    GenerateOptions{StdHTTPServer: true, Strict: true, Models: true},
+			})
+			require.NoError(t, err)
+			assert.Contains(t, code, "io.Copy(w, response.Body)")
+			assert.Contains(t, code, tc.contentType)
+			if tc.flush {
+				assert.Contains(t, code, "flusher.Flush()")
+			} else {
+				assert.NotContains(t, code, "flusher.Flush()")
+			}
+		})
+	}
+}

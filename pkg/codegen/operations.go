@@ -19,6 +19,7 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
+	"mime"
 	"slices"
 	"strconv"
 	"strings"
@@ -560,6 +561,12 @@ func (r ResponseContentDefinition) TypeDef(opID string, statusCode int) *TypeDef
 
 func (r ResponseContentDefinition) IsSupported() bool {
 	return r.NameTag != ""
+}
+
+// IsEventStream reports whether this response uses the server-sent events media type.
+func (r ResponseContentDefinition) IsEventStream() bool {
+	mediaType, _, err := mime.ParseMediaType(r.ContentType)
+	return err == nil && mediaType == "text/event-stream"
 }
 
 // HasFixedContentType returns true if content type has fixed content type, i.e. contains no "*" symbol
