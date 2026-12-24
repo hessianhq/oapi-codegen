@@ -122,7 +122,7 @@
                         if closer, ok := response.Body.(io.ReadCloser); ok {
                             defer closer.Close()
                         }
-                    {{if eq .ContentType "text/event-stream"}}
+                    {{if .IsEventStream}}
                         flusher, ok := w.(http.Flusher)
                         if !ok {
                             // If w doesn't support flushing, fall back to io.Copy
